@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+
+artifacts/*
+!artifacts/.gitkeep
+
+logs/*
+!logs/.gitkeep
+
+state/*
+!state/.gitkeep

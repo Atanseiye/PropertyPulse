@@ -1,0 +1,85 @@
+services:
+  model-api:
+    build: .
+    container_name: house-price-api
+    restart: unless-stopped
+    environment:
+      LIVE_WINDOW_SIZE: "160"
+      SERVICE_NAME: "house-price-api"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./logs:/app/logs
+      - ./state:/app/state
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  simulator:
+    build: .
+    container_name: house-price-simulator
+    depends_on:
+      model-api:
+        condition: service_healthy
+    command:
+      - python
+      - main.py
+      - simulate
+      - --api-url
+      - http://model-api:8000
+      - --requests
+      - "360"
+      - --interval
+      - "0.75"
+      - --drift-after
+      - "180"
+      - --feedback-delay
+      - "12"
+    volumes:
+      - ./logs:/app/logs
+    restart: "no"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: house-price-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      model-api:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: house-price-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

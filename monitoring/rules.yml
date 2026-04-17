@@ -1,0 +1,38 @@
+groups:
+  - name: house-price-alerts
+    rules:
+      - alert: HousePriceLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(house_price_prediction_latency_seconds_bucket[5m]))) > 0.25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: House price prediction latency is high
+          description: The p95 prediction latency has been above 250ms for more than 2 minutes.
+
+      - alert: HousePriceFeatureDrift
+        expr: max(house_price_feature_drift_zscore) > 2.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Feature drift detected
+          description: At least one live feature mean is more than 2.5 standard deviations away from the training baseline.
+
+      - alert: HousePriceModelErrorElevated
+        expr: house_price_running_mae_dollars > 45000
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Model error has increased
+          description: Running MAE is above the acceptable threshold for more than 2 minutes.
+
+      - alert: HousePriceFeedbackBacklog
+        expr: house_price_pending_feedback > 30
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Feedback backlog is growing
+          description: Too many predictions are waiting for delayed ground-truth labels.
